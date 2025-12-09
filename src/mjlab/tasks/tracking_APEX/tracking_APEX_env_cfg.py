@@ -44,9 +44,10 @@ VELOCITY_RANGE = {
 
 
 def make_tracking_APEX_env_cfg(
-  use_residual_actions: bool = True,
+  use_residual_actions: bool = False,
   decay_iterations: int = 6000,
   constant_prior_iterations: int = 2000,
+  has_imitation_data_in_observation: bool = False,
 ) -> ManagerBasedRlEnvCfg:
   """Create base tracking_APEX task configuration.
   
@@ -58,45 +59,75 @@ def make_tracking_APEX_env_cfg(
                      Set to 0 for constant reference influence.
     constant_prior_iterations: Number of iterations with full reference before decay starts.
                               Only used when decay_iterations > 0.
+    has_imitation_data_in_observation: If True, policy gets full motion reference data.
+                                      If False, policy only gets velocity commands.
   """
 
   ##
   # Observations
   ##
 
-  policy_terms = {
-    "command": ObservationTermCfg(
-      func=mdp.generated_commands, params={"command_name": "motion"}
-    ),
-    "motion_anchor_pos_b": ObservationTermCfg(
-      func=mdp.motion_anchor_pos_b,
-      params={"command_name": "motion"},
-      noise=Unoise(n_min=-0.25, n_max=0.25),
-    ),
-    "motion_anchor_ori_b": ObservationTermCfg(
-      func=mdp.motion_anchor_ori_b,
-      params={"command_name": "motion"},
-      noise=Unoise(n_min=-0.05, n_max=0.05),
-    ),
-    "base_lin_vel": ObservationTermCfg(
-      func=mdp.builtin_sensor,
-      params={"sensor_name": "robot/imu_lin_vel"},
-      noise=Unoise(n_min=-0.5, n_max=0.5),
-    ),
-    "base_ang_vel": ObservationTermCfg(
-      func=mdp.builtin_sensor,
-      params={"sensor_name": "robot/imu_ang_vel"},
-      noise=Unoise(n_min=-0.2, n_max=0.2),
-    ),
-    "joint_pos": ObservationTermCfg(
-      func=mdp.joint_pos_rel, noise=Unoise(n_min=-0.01, n_max=0.01)
-    ),
-    "joint_vel": ObservationTermCfg(
-      func=mdp.joint_vel_rel, noise=Unoise(n_min=-0.5, n_max=0.5)
-    ),
-    "actions": ObservationTermCfg(func=mdp.last_action),
-  }
+  if has_imitation_data_in_observation:
+    # Policy gets full motion reference data
+    policy_terms = {
+      "command": ObservationTermCfg(
+        func=mdp.generated_commands, params={"command_name": "motion"}
+      ),
+      "motion_anchor_pos_b": ObservationTermCfg(
+        func=mdp.motion_anchor_pos_b,
+        params={"command_name": "motion"},
+        noise=Unoise(n_min=-0.25, n_max=0.25),
+      ),
+      "motion_anchor_ori_b": ObservationTermCfg(
+        func=mdp.motion_anchor_ori_b,
+        params={"command_name": "motion"},
+        noise=Unoise(n_min=-0.05, n_max=0.05),
+      ),
+      "base_lin_vel": ObservationTermCfg(
+        func=mdp.builtin_sensor,
+        params={"sensor_name": "robot/imu_lin_vel"},
+        noise=Unoise(n_min=-0.5, n_max=0.5),
+      ),
+      "base_ang_vel": ObservationTermCfg(
+        func=mdp.builtin_sensor,
+        params={"sensor_name": "robot/imu_ang_vel"},
+        noise=Unoise(n_min=-0.2, n_max=0.2),
+      ),
+      "joint_pos": ObservationTermCfg(
+        func=mdp.joint_pos_rel, noise=Unoise(n_min=-0.01, n_max=0.01)
+      ),
+      "joint_vel": ObservationTermCfg(
+        func=mdp.joint_vel_rel, noise=Unoise(n_min=-0.5, n_max=0.5)
+      ),
+      "actions": ObservationTermCfg(func=mdp.last_action),
+    }
+  else:
+    # Policy only gets velocity commands (privileged learning mode)
+    policy_terms = {
+      "velocity_commands": ObservationTermCfg(
+        func=mdp.motion_velocity_commands,
+        params={"command_name": "motion"},
+      ),
+      "base_lin_vel": ObservationTermCfg(
+        func=mdp.builtin_sensor,
+        params={"sensor_name": "robot/imu_lin_vel"},
+        noise=Unoise(n_min=-0.5, n_max=0.5),
+      ),
+      "base_ang_vel": ObservationTermCfg(
+        func=mdp.builtin_sensor,
+        params={"sensor_name": "robot/imu_ang_vel"},
+        noise=Unoise(n_min=-0.2, n_max=0.2),
+      ),
+      "joint_pos": ObservationTermCfg(
+        func=mdp.joint_pos_rel, noise=Unoise(n_min=-0.01, n_max=0.01)
+      ),
+      "joint_vel": ObservationTermCfg(
+        func=mdp.joint_vel_rel, noise=Unoise(n_min=-0.5, n_max=0.5)
+      ),
+      "actions": ObservationTermCfg(func=mdp.last_action),
+    }
 
+  # Critic always gets full privileged information
   critic_terms = {
     "command": ObservationTermCfg(
       func=mdp.generated_commands, params={"command_name": "motion"}

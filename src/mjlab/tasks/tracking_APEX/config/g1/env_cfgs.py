@@ -6,8 +6,9 @@ from mjlab.asset_zoo.robots import (
 )
 from mjlab.envs import ManagerBasedRlEnvCfg
 from mjlab.envs.mdp.actions import JointPositionActionCfg
-from mjlab.managers.manager_term_config import ObservationGroupCfg
+from mjlab.managers.manager_term_config import ObservationGroupCfg, ObservationTermCfg
 from mjlab.sensor import ContactMatch, ContactSensorCfg
+from mjlab.tasks.tracking_APEX import mdp
 from mjlab.tasks.tracking_APEX.mdp import (
   JointPositionWithDecayingMotionActionCfg,
   JointPositionWithMotionActionCfg,
@@ -27,7 +28,8 @@ def unitree_g1_flat_tracking_APEX_env_cfg(
     has_state_estimation: Enable state estimation observations.
     play: Enable play mode settings.
     **kwargs: Additional arguments passed to make_tracking_APEX_env_cfg()
-             (use_residual_actions, decay_iterations, constant_prior_iterations).
+             (use_residual_actions, decay_iterations, constant_prior_iterations,
+              has_imitation_data_in_observation).
   """
   cfg = make_tracking_APEX_env_cfg(**kwargs)
 

@@ -6,6 +6,7 @@ import torch
 
 from mjlab.utils.lab_api.math import (
   matrix_from_quat,
+  quat_apply_inverse,
   subtract_frame_transforms,
 )
 
@@ -67,3 +68,22 @@ def robot_body_ori_b(env: ManagerBasedRlEnv, command_name: str) -> torch.Tensor:
   )
   mat = matrix_from_quat(ori_b)
   return mat[..., :2].reshape(mat.shape[0], -1)
+
+
+def motion_velocity_commands(
+  env: ManagerBasedRlEnv, command_name: str
+) -> torch.Tensor:
+  """Extract velocity commands from motion reference.
+  
+  Returns [lin_vel_x, lin_vel_y, lin_vel_z, ang_vel_x, ang_vel_y, ang_vel_z]
+  in the robot's base frame.
+  """
+  command = cast(MotionCommand, env.command_manager.get_term(command_name))
+  
+  lin_vel_w = command.anchor_lin_vel_w
+  ang_vel_w = command.anchor_ang_vel_w
+  
+  lin_vel_b = quat_apply_inverse(command.robot_anchor_quat_w, lin_vel_w)
+  ang_vel_b = quat_apply_inverse(command.robot_anchor_quat_w, ang_vel_w)
+  
+  return torch.cat([lin_vel_b, ang_vel_b], dim=-1)
